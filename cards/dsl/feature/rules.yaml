@@ -1,0 +1,18 @@
+hand_size: 6
+match_any: [port, number]
+plays:
+  - when: {number: 1, bridge: true}
+    then: [again]
+  - when: {number: 2}
+    then: [reverse]
+  - when: {number: 3}
+    then: [{draw: 1, target: next}]
+  - when: {number: 4}
+    then: [skip]
+  - when: {number: 5, bridge: true}
+    then:
+      - reverse
+      - {draw: 2, target: rivals, at_most: 1}
+      - skip
+  - when: {number: 6, bridge: true}
+    then: [{draw: 1, target: rivals, at_most: 2}]
