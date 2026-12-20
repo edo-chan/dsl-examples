@@ -1,8 +1,10 @@
-def discount(code, subtotal):
+def coupon_terms(code, subtotal):
     if code is None:
-        return 0
+        return 0, None
     if code == "LOOK20" and subtotal >= 10000:
-        return subtotal * 20 // 100
+        return 20, None
+    if code == "CLOTHES20":
+        return 20, "clothing"
     raise ValueError("coupon unavailable")
 
 
