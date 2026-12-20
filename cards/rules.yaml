@@ -9,5 +9,10 @@ plays:
     then: [{draw: 1, target: next}]
   - when: {number: 4}
     then: [skip]
+  - when: {number: 5, bridge: true}
+    then:
+      - reverse
+      - {draw: 2, target: rivals, at_most: 1}
+      - skip
   - when: {number: 6, bridge: true}
     then: [{draw: 1, target: rivals, at_most: 2}]

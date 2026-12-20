@@ -98,6 +98,23 @@ class GameTests(unittest.TestCase):
                 self.assertEqual(table.seat, seat)
                 self.assertEqual(list(map(len, table.hands)), sizes)
 
+    def test_bridging_five_reverses_before_drawing_then_skips(self):
+        for policy in POLICIES:
+            table = position(policy, 5)
+            first_draw = table.stock[-1]
+            table.take_turn((0, 0))
+            self.assertEqual((table.direction, table.seat), (-1, 2))
+            self.assertEqual(list(map(len, table.hands)), [1, 3, 2, 3])
+            self.assertEqual(table.hands[3][1], first_draw)
+            self.assertEqual(table.log[1:3], ["Direction reverses.", "P4 draws."])
+
+    def test_five_on_one_dock_has_no_effect(self):
+        for policy in POLICIES:
+            table = position(policy, 5, bridge=False)
+            table.take_turn((0, 0))
+            self.assertEqual((table.direction, table.seat), (1, 1))
+            self.assertEqual(list(map(len, table.hands)), [1, 1, 2, 1])
+
     def test_final_card_wins_before_effects(self):
         for policy in POLICIES:
             table = position(policy, 3)
