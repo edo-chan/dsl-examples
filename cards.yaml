@@ -1,2 +1,3 @@
 after:
   draw: gain_life
+  gain_life: draw

@@ -10,6 +10,10 @@ PAYMENT_RULES = (payments.capture, dsl.capture)
 
 
 class CardTests(unittest.TestCase):
+    def test_card_301_drains_the_deck(self):
+        for after in CARD_RULES:
+            self.assertEqual(play(after, 3), ["draw", "gain_life"] * 3)
+
     def test_drawing_the_last_card_gains_one_life(self):
         for after in CARD_RULES:
             self.assertEqual(play(after, 1), ["draw", "gain_life"])
