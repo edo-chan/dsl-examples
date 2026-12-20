@@ -4,6 +4,29 @@ Follow one fictional $150 order through a discount, a split payment, a stock
 shortage, two deliveries and a return. This is an in-memory simulation.
 It has no connection to a real store, payment provider or bank.
 
+## The new rule
+
+Standard delivery now earns a wallet credit when at least $75 of merchandise
+ships after discounts. Give $5 for three to six days late, or $10 for seven
+or more. Award one credit per order, even when several parcels arrive late.
+
+[Checkout before the change](https://github.com/edo-chan/dsl-examples/tree/55cd37d9fad0cea758deabb30c707ba07df5b39d/payments) · [Review the rule and tests](https://github.com/edo-chan/dsl-examples/commit/845bc3e3f20b9b670deea5e287f7099d63378e88)
+
+<table>
+<tr><th align="left"><a href="rules.py">Python · 5 lines added</a></th><th align="left"><a href="rules.yaml">YAML · 2 lines added</a></th></tr>
+<tr><td valign="top"><pre>if service == "standard" and goods &gt;= 7500:
+    if days_late &gt;= 7:
+        return 1000
+    if days_late &gt;= 3:
+        return 500</pre></td><td valign="top"><pre>- {service: standard, min_goods: 7500, days_late: 7, wallet: 1000}
+- {service: standard, min_goods: 7500, days_late: 3, wallet: 500}</pre></td></tr>
+</table>
+
+The same 28 lines of tests bring the review to **33 lines or 30**.
+The [interpreter](dsl.py) stops at the first match. If the three-day rule
+comes first, a seven-day delay pays only $5. Try swapping the two rows and
+running the tests.
+
 ## Replay the order
 
 Run these commands from `payments/` with Python 3.10 or later.
@@ -15,6 +38,9 @@ python3 -m venv .venv
 .venv/bin/python shop.py --rules yaml
 .venv/bin/python -m unittest -v
 ```
+
+Try `.venv/bin/python shop.py --rules yaml --last-day 11`. The last parcel
+is now six days late. The credit drops to $5 and the refund stays the same.
 
 ## Follow the money
 
@@ -28,6 +54,7 @@ is free from $60 after discounts. The order is due on day 5.
 | Release | $0 | $12 | The tights sell out before shipping. |
 | Capture east | $20 | $36 | The jacket ships. |
 | Capture west | $0 | $52 | The shirt and hat ship together. |
+| Credit | $10 | $0 | Only $108 of goods shipped. The last parcel is seven days late. |
 | Refund | $20 | $36 | The jacket is too large. It passes inspection. |
 
 The east parcel arrives on day 8, the west on day 12. The script deliberately
