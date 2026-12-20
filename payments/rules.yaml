@@ -6,3 +6,5 @@ shipping:
 return_days: {clothing: 30, accessories: 14, final_sale: 0}
 late_credits:
   - {service: express, min_goods: 5000, days_late: 1, wallet: 1200}
+  - {service: standard, min_goods: 7500, days_late: 7, wallet: 1000}
+  - {service: standard, min_goods: 7500, days_late: 3, wallet: 500}

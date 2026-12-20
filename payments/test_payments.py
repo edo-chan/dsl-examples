@@ -26,6 +26,7 @@ class OrderTests(unittest.TestCase):
                     Entry("release", "out-of-stock", 0, 1200),
                     Entry("capture", "east", 2000, 3600),
                     Entry("capture", "west", 0, 5200),
+                    Entry("credit", "delivery", 1000, 0),
                     Entry("refund", "too-large", 2000, 3600),
                 ],
             )
@@ -137,6 +138,35 @@ class OrderTests(unittest.TestCase):
                 order.ledger[2:],
                 [Entry("release", "B", 0, 1000), Entry("credit", "delivery", 1200, 0)],
             )
+
+    def test_standard_credit_uses_shipped_goods_and_delay_thresholds(self):
+        for policy in POLICIES:
+            for goods, delay, expected in [
+                (7499, 7, 0),
+                (7500, 2, 0),
+                (7500, 3, 500),
+                (7500, 6, 500),
+                (7500, 7, 1000),
+            ]:
+                order = Order(policy, {"a": Item(goods), "b": Item(1000)})
+                order.authorize(approved=True)
+                order.fulfill("cancel", "B", ["b"])
+                order.fulfill("ship", "A", ["a"])
+                order.deliver("A", 5 + delay)
+                order.deliver("A", 5 + delay)
+                credits = [e.wallet for e in order.ledger if e.kind == "credit"]
+                self.assertEqual(credits, [expected] if expected else [])
+
+    def test_wait_for_both_parcels_even_when_notifications_arrive_out_of_order(self):
+        for policy in POLICIES:
+            order = Order(policy, {"a": Item(4000), "b": Item(4000)})
+            order.authorize(approved=True)
+            order.fulfill("ship", "A", ["a"])
+            order.fulfill("ship", "B", ["b"])
+            order.deliver("B", 12)
+            self.assertEqual(len(order.ledger), 3)
+            order.deliver("A", 8)
+            self.assertEqual(order.ledger[3:], [Entry("credit", "delivery", 1000, 0)])
 
     def test_return_windows_and_rejected_inspection(self):
         for policy in POLICIES:
