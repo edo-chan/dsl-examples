@@ -26,7 +26,7 @@ def position(policy, number, *, bridge=True):
 class GameTests(unittest.TestCase):
     def test_seeded_matches_finish_with_identical_transcripts(self):
         for players in (2, 3, 4):
-            for seed in range(10):
+            for seed in (*range(10), 22):
                 transcripts = []
                 for policy in POLICIES:
                     with redirect_stdout(io.StringIO()) as output:

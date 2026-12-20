@@ -44,6 +44,10 @@ class Round:
         for offset in range(1, size):
             yield (self.seat + offset * self.direction) % size
 
+    def reverse(self):
+        self.direction *= -1
+        self.log.append("Direction reverses.")
+
     def draw(self, seat, count):
         for _ in range(count):
             if not self.stock:
@@ -88,10 +92,7 @@ class Round:
             if not hand:
                 self.winner = self.seat
                 return
-            direction = self.direction
             self.rules.resolve(self, card, bridge)
-            if self.direction != direction:
-                self.log.append("Direction reverses.")
             if self.steps == 0:
                 self.log.append("Play again.")
             elif self.steps == 2:

@@ -9,7 +9,7 @@ def resolve(table, card, bridge):
     if card.number == 1 and bridge:
         table.steps = 0
     elif card.number == 2:
-        table.direction *= -1
+        table.reverse()
     elif card.number == 3:
         table.draw(next(table.rivals()), 1)
     elif card.number == 4:

@@ -87,7 +87,7 @@ def resolve(table, card, bridge):
             elif action == "skip":
                 table.steps = 2
             elif action == "reverse":
-                table.direction *= -1
+                table.reverse()
             else:
                 for seat in table.rivals():
                     if (
