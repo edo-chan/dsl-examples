@@ -5,7 +5,7 @@ import argparse
 from order import Item, Order
 
 
-def shop(rules, last_day):
+def shop(rules, last_day, coupon="LOOK20"):
     order = Order(
         rules,
         {
@@ -14,7 +14,7 @@ def shop(rules, last_day):
             "hat": Item(2500, "accessories"),
             "tights": Item(1500, "final_sale"),
         },
-        coupon="LOOK20",
+        coupon=coupon,
         wallet=2000,
     )
     print(
@@ -47,9 +47,12 @@ if __name__ == "__main__":
     cli.add_argument(
         "--last-day", type=int, default=12, help="delivery day for the west parcel"
     )
+    cli.add_argument(
+        "--coupon", default="LOOK20", help="coupon code to apply at checkout"
+    )
     args = cli.parse_args()
     if args.rules == "python":
         import rules
     else:
         import dsl as rules
-    shop(rules, args.last_day)
+    shop(rules, args.last_day, args.coupon)

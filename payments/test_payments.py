@@ -32,6 +32,72 @@ class OrderTests(unittest.TestCase):
             )
             self.assertFalse(order.pending)
 
+    def test_clothing_coupon_preserves_full_hat_refund(self):
+        items = {"shirt": Item(8000), "hat": Item(2000, "accessories")}
+        for policy in POLICIES:
+            order = Order(policy, items, coupon="CLOTHES20")
+            self.assertEqual((order.discount, order.total), (1600, 8400))
+            order.authorize(approved=True)
+            order.fulfill("ship", "A", ["shirt"])
+            order.fulfill("ship", "B", ["hat"])
+            order.deliver("A", 3)
+            order.deliver("B", 4)
+            order.request_return("R", ["hat"], 5)
+            order.inspect("R", accepted=True)
+            order.inspect("R", accepted=True)
+            self.assertEqual(
+                order.ledger,
+                [
+                    Entry("hold", "checkout", 0, 8400),
+                    Entry("capture", "A", 0, 6400),
+                    Entry("capture", "B", 0, 2000),
+                    Entry("refund", "R", 0, 2000),
+                ],
+            )
+
+    def test_discount_rounding_skips_ineligible_items_and_preserves_wallet_split(self):
+        items = {
+            "a": Item(3333),
+            "sale": Item(500, "final_sale"),
+            "b": Item(6668),
+        }
+        for policy in POLICIES:
+            order = Order(policy, items, coupon="CLOTHES20", wallet=3000)
+            self.assertEqual(
+                order.tenders, {"a": (2666, 0), "sale": (334, 166), "b": (0, 5335)}
+            )
+            order.authorize(approved=True)
+            order.fulfill("cancel", "C", ["sale"])
+            self.assertEqual(order.ledger[-1], Entry("release", "C", 334, 166))
+            order.fulfill("ship", "S", ["a", "b"])
+            self.assertEqual(order.ledger[-1], Entry("capture", "S", 2666, 5335))
+            order.deliver("S", 12)
+            self.assertEqual(order.ledger[-1], Entry("credit", "delivery", 1000, 0))
+
+    def test_clothing_coupon_requires_at_least_one_eligible_item(self):
+        for policy in POLICIES:
+            with self.assertRaisesRegex(ValueError, "no eligible items"):
+                Order(policy, {"hat": Item(2000, "accessories")}, coupon="CLOTHES20")
+            self.assertEqual(
+                Order(policy, {"shirt": Item(7500)}, coupon="CLOTHES20").fee, 0
+            )
+            self.assertEqual(
+                Order(policy, {"shirt": Item(7498)}, coupon="CLOTHES20").fee, 600
+            )
+
+    def test_coupon_boundary_for_late_credit_excludes_canceled_goods(self):
+        for policy in POLICIES:
+            for shipped, expected in [(9374, []), (9375, [1000])]:
+                items = {"a": Item(shipped), "b": Item(10000 - shipped)}
+                order = Order(policy, items, coupon="LOOK20")
+                order.authorize(approved=True)
+                order.fulfill("cancel", "C", ["b"])
+                order.fulfill("ship", "S", ["a"])
+                order.deliver("S", 12)
+                self.assertEqual(
+                    [e.wallet for e in order.ledger if e.kind == "credit"], expected
+                )
+
     def test_coupon_and_free_shipping_boundaries(self):
         for policy in POLICIES:
             with self.assertRaisesRegex(ValueError, "coupon unavailable"):
@@ -195,6 +261,8 @@ class OrderTests(unittest.TestCase):
         for old, new, reason in [
             ("fee: 600,", "fee: 200, fee: 600,", "duplicate key"),
             ("percent: 20", "percent: 110", "invalid percent"),
+            ("category: clothing", "category: clothin", "invalid coupon category"),
+            ("category: clothing", "category: null", "invalid coupon category"),
             ("wallet: 1200", "wallet: true", "invalid credit amounts"),
             ("days_late: 1", "days_late: 0", "positive delay"),
             ("service: express", "service: jet", "unknown service"),
