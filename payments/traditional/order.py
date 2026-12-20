@@ -45,23 +45,37 @@ class Order:
             key: rules.return_days(item.category) for key, item in items.items()
         }
         self.subtotal = sum(item.price for item in items.values())
-        self.discount = rules.discount(coupon, self.subtotal)
+        percent, category = rules.coupon_terms(coupon, self.subtotal)
+        eligible = {
+            key
+            for key, item in items.items()
+            if category is None or item.category == category
+        }
+        if not eligible:
+            raise ValueError("coupon has no eligible items")
+        eligible_total = sum(items[key].price for key in eligible)
+        self.discount = eligible_total * percent // 100
         goods = self.subtotal - self.discount
         self.fee, self.promised_day = rules.shipping(service, goods)
         self.total = goods + self.fee
         self.wallet = min(wallet, self.total)
 
-        # Split the discounted total by cumulative price so no cent goes missing.
-        # Reserve wallet funds in cart order, then use the card for the rest.
+        # Allocate rounding cents only among eligible items. Emptying the wallet
+        # in cart order fixes the original tender split for each later refund.
         self.tenders = {}
+        remaining_wallet = self.wallet
         gross = allocated = 0
         for key, item in items.items():
-            gross += item.price
-            cumulative = gross * goods // self.subtotal
-            wallet_part = min(cumulative, self.wallet) - min(allocated, self.wallet)
-            self.tenders[key] = (wallet_part, cumulative - allocated - wallet_part)
-            allocated = cumulative
-        self.fee_wallet = max(0, self.wallet - goods)
+            price = item.price
+            if key in eligible:
+                gross += price
+                cumulative = gross * (eligible_total - self.discount) // eligible_total
+                price = cumulative - allocated
+                allocated = cumulative
+            wallet_part = min(price, remaining_wallet)
+            self.tenders[key] = (wallet_part, price - wallet_part)
+            remaining_wallet -= wallet_part
+        self.fee_wallet = remaining_wallet
 
         self.ledger = []
         self.pending = set(items)
