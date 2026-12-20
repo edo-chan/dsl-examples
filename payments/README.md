@@ -1,31 +1,55 @@
 # Fashion checkout
 
-Follow one fictional $150 order through a discount, a split payment, a stock
-shortage, two deliveries and a return. This is an in-memory simulation.
-It has no connection to a real store, payment provider or bank.
+Apply `CLOTHES20` to an $80 shirt and a $20 hat. The shirt is clothing and
+the hat is an accessory. Checkout shows $84. If the customer returns the hat,
+how much do they get back?
 
-## The new rule
-
-Standard delivery now earns a wallet credit when at least $75 of merchandise
-ships after discounts. Give $5 for three to six days late, or $10 for seven
-or more. Award one credit per order, even when several parcels arrive late.
-
-[Checkout before the change](https://github.com/edo-chan/dsl-examples/tree/55cd37d9fad0cea758deabb30c707ba07df5b39d/payments) · [Review the rule and tests](https://github.com/edo-chan/dsl-examples/commit/845bc3e3f20b9b670deea5e287f7099d63378e88)
+[Open the feature diff](https://github.com/edo-chan/dsl-examples/commit/a7554393523cacc8ded9fc8f8ca7bdf90c659c73) · [See the earlier checkout](https://github.com/edo-chan/dsl-examples/tree/cc6076134a0ba02f1d1a3fb5c4be6a7eaba4e0ae/payments)
 
 <table>
-<tr><th align="left"><a href="rules.py">Python · 5 lines added</a></th><th align="left"><a href="rules.yaml">YAML · 2 lines added</a></th></tr>
-<tr><td valign="top"><pre>if service == "standard" and goods &gt;= 7500:
-    if days_late &gt;= 7:
-        return 1000
-    if days_late &gt;= 3:
-        return 500</pre></td><td valign="top"><pre>- {service: standard, min_goods: 7500, days_late: 7, wallet: 1000}
-- {service: standard, min_goods: 7500, days_late: 3, wallet: 500}</pre></td></tr>
+<tr><th align="left"><a href="rules.py">Python policy</a></th><th align="left"><a href="rules.yaml">YAML policy</a></th></tr>
+<tr><td valign="top"><pre>if code == "CLOTHES20":
+    return 20, "clothing"</pre></td><td valign="top"><pre>CLOTHES20: {minimum: 0, percent: 20, category: clothing}</pre></td></tr>
 </table>
 
-The same 28 lines of tests bring the review to **33 lines or 30**.
-The [interpreter](dsl.py) stops at the first match. If the three-day rule
-comes first, a seven-day delay pays only $5. Try swapping the two rows and
-running the tests.
+<details>
+<summary>Follow the refund</summary>
+
+The hat should get a $20 refund. Give the old checkout the correct $16
+discount and it spreads the remaining $84 across both items. It assigns
+$67.20 to the shirt and $16.80 to the hat. The customer loses $3.20 on
+the return even though the original total was right.
+
+The [new checkout](order.py#L46-L77) allocates the discount among eligible
+items only. It assigns $64 to the shirt and $20 to the hat. The same
+per-item amounts drive captures, cancellations and refunds.
+
+</details>
+
+## What I opened
+
+| Which version | Question and existing source | Old lines | Unchanged |
+| --- | --- | ---: | ---: |
+| Python | How is the existing Python coupon priced? [rules.py L1-6](https://github.com/edo-chan/dsl-examples/blob/cc6076134a0ba02f1d1a3fb5c4be6a7eaba4e0ae/payments/rules.py#L1-L6) | 6 | 3 |
+| YAML | What does the existing YAML coupon specify? [rules.yaml L1-2](https://github.com/edo-chan/dsl-examples/blob/cc6076134a0ba02f1d1a3fb5c4be6a7eaba4e0ae/payments/rules.yaml#L1-L2) | 2 | 2 |
+| Both | Does each item already have a category? [order.py L6-9](https://github.com/edo-chan/dsl-examples/blob/cc6076134a0ba02f1d1a3fb5c4be6a7eaba4e0ae/payments/order.py#L6-L9) | 4 | 4 |
+| Both | Where is the discount divided among the items? [order.py L46-63](https://github.com/edo-chan/dsl-examples/blob/cc6076134a0ba02f1d1a3fb5c4be6a7eaba4e0ae/payments/order.py#L46-L63) | 17 | 8 |
+| Both | Which amounts are captured for a shipment? [order.py L100-109](https://github.com/edo-chan/dsl-examples/blob/cc6076134a0ba02f1d1a3fb5c4be6a7eaba4e0ae/payments/order.py#L100-L109) | 10 | 10 |
+| Both | What amount goes back for an accepted return? [order.py L176-180](https://github.com/edo-chan/dsl-examples/blob/cc6076134a0ba02f1d1a3fb5c4be6a7eaba4e0ae/payments/order.py#L176-L180) | 5 | 5 |
+| YAML interpreter | Does the coupon schema allow a category? [dsl.py L29-35](https://github.com/edo-chan/dsl-examples/blob/cc6076134a0ba02f1d1a3fb5c4be6a7eaba4e0ae/payments/dsl.py#L29-L35) | 7 | 6 |
+| YAML interpreter | What does the interpreter give checkout? [dsl.py L74-80](https://github.com/edo-chan/dsl-examples/blob/cc6076134a0ba02f1d1a3fb5c4be6a7eaba4e0ae/payments/dsl.py#L74-L80) | 7 | 4 |
+
+I traced a valid order with free shipping through two captures and an
+accepted return. I skipped shipping eligibility, return windows and late
+delivery credits. I checked the YAML schema because the old language
+could only describe a percentage and a minimum spend.
+
+That left **30 unchanged lines for Python and 39 for YAML**. The shared
+checkout accounts for 27 in each version. The first category coupon
+requires a change to the allocation logic and the YAML interpreter. A
+second coupon for a different category can reuse both.
+
+[How I counted the lines](../README.md#check-the-count)
 
 ## Replay the order
 
@@ -39,10 +63,20 @@ python3 -m venv .venv
 .venv/bin/python -m unittest -v
 ```
 
-Try `.venv/bin/python shop.py --rules yaml --last-day 11`. The last parcel
-is now six days late. The credit drops to $5 and the refund stays the same.
+The demo uses a fictional store and never sends a payment. Run the same
+$150 order with the new coupon to see the jacket and shirt qualify while
+the accessory and final-sale item stay full price.
 
-## Follow the money
+```sh
+.venv/bin/python shop.py --rules python --coupon CLOTHES20
+.venv/bin/python shop.py --rules yaml --coupon CLOTHES20
+.venv/bin/python -m unittest test_payments.OrderTests.test_clothing_coupon_preserves_full_hat_refund
+```
+
+The two demo runs discount $110 of clothing by $22. The focused test uses
+the $80 shirt and $20 hat from the question above.
+
+## Follow the money with the original LOOK20 coupon
 
 [The cart](shop.py) has a $70 jacket, a $40 shirt, a $25 hat and $15 tights.
 The LOOK20 coupon takes 20% off orders of $100 or more. Standard shipping
@@ -64,8 +98,10 @@ once. A declined authorization prevents shipment.
 ## What the model assumes
 
 - Prices include tax. Each physical item has a unique key. The order allocates
-  the discounted total in integer cents by cumulative price, then uses wallet
+  the discount across eligible items in integer cents by cumulative price, then uses wallet
   funds in cart order. Later cancellations leave the original prices intact.
+- CLOTHES20 has no minimum. A cart without clothing is ineligible.
+  Each item has one category. LOOK20 continues to apply to all items.
 - The first shipment collects postage. A full cancellation releases the
   entire hold. Each shipment or cancellation has its own reference.
 - Delivery compensation is evaluated once, when every item is canceled or
