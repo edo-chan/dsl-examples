@@ -32,6 +32,19 @@ class CardTests(unittest.TestCase):
 
 
 class PaymentTests(unittest.TestCase):
+    def test_split_order_with_a_repeated_notification(self):
+        first = Event("shipment.sent", "A", 8000)
+        last = Event("shipment.sent", "B", 4000)
+        for capture in PAYMENT_RULES:
+            plan = captures(capture, 12000, [first, first, last])
+            self.assertEqual(plan, {"A": 8000, "B": 4000})
+
+    def test_same_shipment_cannot_change_amount(self):
+        events = [Event("shipment.sent", "A", 8000), Event("shipment.sent", "A", 4000)]
+        for capture in PAYMENT_RULES:
+            with self.assertRaisesRegex(ValueError, "conflicting delivery"):
+                captures(capture, 12000, events)
+
     def test_pickup_charges_the_order_once(self):
         pickup = Event("order.picked_up", "desk")
         for capture in PAYMENT_RULES:

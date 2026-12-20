@@ -1,2 +1,3 @@
 capture:
   order.picked_up: order.total
+  shipment.sent: shipment.total
