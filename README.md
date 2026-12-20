@@ -6,6 +6,9 @@ before you follow the links to the existing code.
 - **[Draw six, then reverse](cards/)** — P1 plays a three. Who draws six cards and who plays next?
 - **[20% off clothing](payments/)** — An $80 shirt and a $20 hat cost $84 after the coupon. How much do I get back if I return the hat?
 
+In each project, open `feature/` to compare `rules.py` and `rules.yaml` side
+by side. Open `parser/dsl.py` to see how Python reads and runs the YAML rules.
+
 ## What I opened
 
 I traced both features through the [code before either change](https://github.com/edo-chan/dsl-examples/tree/cc6076134a0ba02f1d1a3fb5c4be6a7eaba4e0ae).

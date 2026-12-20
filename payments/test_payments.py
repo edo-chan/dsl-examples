@@ -1,11 +1,10 @@
 import io
 import unittest
 from contextlib import redirect_stdout
-from pathlib import Path
 
-import dsl
-import rules
+from feature import rules
 from order import Entry, Item, Order
+from parser import dsl
 from shop import shop
 
 POLICIES = (rules, dsl)
@@ -257,7 +256,7 @@ class OrderTests(unittest.TestCase):
             self.assertEqual(len(order.ledger), 2)
 
     def test_malformed_policies_fail_before_checkout(self):
-        text = Path(__file__).with_name("rules.yaml").read_text()
+        text = dsl.RULES_FILE.read_text()
         for old, new, reason in [
             ("fee: 600,", "fee: 200, fee: 600,", "duplicate key"),
             ("percent: 20", "percent: 110", "invalid percent"),

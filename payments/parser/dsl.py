@@ -76,7 +76,8 @@ def parse(text):
     return rules
 
 
-rules = parse(Path(__file__).with_name("rules.yaml").read_text())
+RULES_FILE = Path(__file__).parent.parent / "feature" / "rules.yaml"
+rules = parse(RULES_FILE.read_text())
 
 
 def coupon_terms(code, subtotal):

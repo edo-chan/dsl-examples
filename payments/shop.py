@@ -52,7 +52,7 @@ if __name__ == "__main__":
     )
     args = cli.parse_args()
     if args.rules == "python":
-        import rules
+        from feature import rules
     else:
-        import dsl as rules
+        from parser import dsl as rules
     shop(rules, args.last_day, args.coupon)

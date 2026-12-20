@@ -165,7 +165,7 @@ if __name__ == "__main__":
     cli.add_argument("--auto", action="store_true", help="let a bot play your seat")
     args = cli.parse_args()
     if args.rules == "python":
-        import rules
+        from feature import rules
     else:
-        import dsl as rules
+        from parser import dsl as rules
     play_match(rules, args.players, args.seed, human=not args.auto)

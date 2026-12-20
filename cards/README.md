@@ -7,7 +7,7 @@ six and the direction reverses. Who draws, and who goes next?
 [Open the feature diff](https://github.com/edo-chan/dsl-examples/commit/61f012fdc17e80f4bae20521fd4e7f3b38cbd518) · [See the earlier game](https://github.com/edo-chan/dsl-examples/tree/cc6076134a0ba02f1d1a3fb5c4be6a7eaba4e0ae/cards)
 
 <table>
-<tr><th align="left"><a href="rules.py">Python</a></th><th align="left"><a href="rules.yaml">YAML</a></th></tr>
+<tr><th align="left"><a href="feature/rules.py">Python</a></th><th align="left"><a href="feature/rules.yaml">YAML</a></th></tr>
 <tr><td valign="top"><pre>elif card.number == 3:
     table.draw(next(table.rivals()), 6)
     table.reverse()</pre></td><td valign="top"><pre>- when: {number: 3}
@@ -89,4 +89,4 @@ goes out in 80 turns, fewest cards wins. Break ties by lowest sum of numbers,
 then clockwise from the starting seat. The starting seat rotates each round.
 Win two rounds to take the match.
 
-[Python rules](rules.py) · [YAML rules](rules.yaml) · [Interpreter](dsl.py) · [Game](game.py) · [Tests](test_cards.py)
+[Python rules](feature/rules.py) · [YAML rules](feature/rules.yaml) · [Parser and interpreter](parser/dsl.py) · [Game](game.py) · [Tests](test_cards.py)

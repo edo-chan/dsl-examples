@@ -7,7 +7,7 @@ how much do they get back?
 [Open the feature diff](https://github.com/edo-chan/dsl-examples/commit/a7554393523cacc8ded9fc8f8ca7bdf90c659c73) · [See the earlier checkout](https://github.com/edo-chan/dsl-examples/tree/cc6076134a0ba02f1d1a3fb5c4be6a7eaba4e0ae/payments)
 
 <table>
-<tr><th align="left"><a href="rules.py">Python policy</a></th><th align="left"><a href="rules.yaml">YAML policy</a></th></tr>
+<tr><th align="left"><a href="feature/rules.py">Python policy</a></th><th align="left"><a href="feature/rules.yaml">YAML policy</a></th></tr>
 <tr><td valign="top"><pre>if code == "CLOTHES20":
     return 20, "clothing"</pre></td><td valign="top"><pre>CLOTHES20: {minimum: 0, percent: 20, category: clothing}</pre></td></tr>
 </table>
@@ -116,4 +116,4 @@ once. A declined authorization prevents shipment.
 - State lasts for one order in one process. Authorization and inspection
   are simulated decisions. Warehouses supply the list of items they can ship.
 
-[Python policies](rules.py) · [YAML policies](rules.yaml) · [Interpreter](dsl.py) · [Order](order.py) · [Tests](test_payments.py)
+[Python policies](feature/rules.py) · [YAML policies](feature/rules.yaml) · [Parser and interpreter](parser/dsl.py) · [Order](order.py) · [Tests](test_payments.py)

@@ -4,9 +4,9 @@ from collections import Counter
 from contextlib import redirect_stdout
 from random import Random
 
-import dsl
-import rules
+from feature import rules
 from game import Card, Round, play_match
+from parser import dsl
 
 POLICIES = (rules, dsl)
 
