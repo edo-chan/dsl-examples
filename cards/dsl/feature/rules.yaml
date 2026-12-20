@@ -6,7 +6,7 @@ plays:
   - when: {number: 2}
     then: [reverse]
   - when: {number: 3}
-    then: [{draw: 6, target: next}, reverse]
+    then: [{draw: 1, target: next}]
   - when: {number: 4}
     then: [skip]
   - when: {number: 5, bridge: true}

@@ -5,16 +5,15 @@ import argparse
 from order import Item, Order
 
 
-def shop(rules, last_day, coupon="LOOK20"):
+def shop(last_day):
     order = Order(
-        rules,
         {
             "jacket": Item(7000),
             "shirt": Item(4000),
             "hat": Item(2500, "accessories"),
             "tights": Item(1500, "final_sale"),
         },
-        coupon=coupon,
+        coupon="LOOK20",
         wallet=2000,
     )
     print(
@@ -43,16 +42,8 @@ def shop(rules, last_day, coupon="LOOK20"):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--rules", choices=["python", "yaml"], default="python")
     cli.add_argument(
         "--last-day", type=int, default=12, help="delivery day for the west parcel"
     )
-    cli.add_argument(
-        "--coupon", default="LOOK20", help="coupon code to apply at checkout"
-    )
     args = cli.parse_args()
-    if args.rules == "python":
-        from feature import rules
-    else:
-        from parser import dsl as rules
-    shop(rules, args.last_day, args.coupon)
+    shop(args.last_day)

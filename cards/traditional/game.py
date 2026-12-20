@@ -4,6 +4,8 @@ import argparse
 from dataclasses import dataclass
 from random import Random
 
+from feature import rules
+
 
 @dataclass(frozen=True)
 class Card:
@@ -15,10 +17,9 @@ class Card:
 
 
 class Round:
-    def __init__(self, rules, players, rng, starter=0):
+    def __init__(self, players, rng, starter=0):
         if players not in range(2, 5) or starter not in range(players):
             raise ValueError("invalid seats")
-        self.rules = rules
         self.rng = rng
         self.stock = [
             Card(port, number)
@@ -64,7 +65,7 @@ class Round:
             (index, dock)
             for index, card in enumerate(self.hands[self.seat])
             for dock, top in enumerate(self.docks)
-            if self.rules.matches(card, top)
+            if rules.matches(card, top)
         ]
 
     def take_turn(self, move):
@@ -85,14 +86,14 @@ class Round:
             index, dock = move
             hand = self.hands[self.seat]
             card = hand.pop(index)
-            bridge = self.rules.matches(card, self.docks[1 - dock])
+            bridge = rules.matches(card, self.docks[1 - dock])
             self.discards.append(self.docks[dock])
             self.docks[dock] = card
             self.log.append(f"P{self.seat + 1} plays {card} on dock {dock + 1}.")
             if not hand:
                 self.winner = self.seat
                 return
-            self.rules.resolve(self, card, bridge)
+            rules.resolve(self, card, bridge)
             if self.steps == 0:
                 self.log.append("Play again.")
             elif self.steps == 2:
@@ -116,7 +117,7 @@ def choose_move(table, moves):
     print("Your hand:", " ".join(map(str, table.hands[0])))
     for option, (index, dock) in enumerate(moves, start=1):
         card = table.hands[0][index]
-        label = " (bridge)" if table.rules.matches(card, table.docks[1 - dock]) else ""
+        label = " (bridge)" if rules.matches(card, table.docks[1 - dock]) else ""
         print(f"  {option}. {card} → dock {dock + 1}{label}")
     while True:
         answer = input("Pick a move, or q to quit > ").strip()
@@ -126,12 +127,12 @@ def choose_move(table, moves):
             return moves[int(answer) - 1]
 
 
-def play_match(rules, players, seed, human=False):
+def play_match(players, seed, human=False):
     rng = Random(seed)
     wins = [0] * players
     starter = 0
     while True:
-        table = Round(rules, players, rng, starter)
+        table = Round(players, rng, starter)
         print(f"Round {sum(wins) + 1} · first to two wins")
         while table.winner is None:
             moves = table.moves()
@@ -159,13 +160,8 @@ def play_match(rules, players, seed, human=False):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--rules", choices=["python", "yaml"], default="python")
     cli.add_argument("--players", choices=[2, 3, 4], type=int, default=3)
     cli.add_argument("--seed", type=int, default=7)
     cli.add_argument("--auto", action="store_true", help="let a bot play your seat")
     args = cli.parse_args()
-    if args.rules == "python":
-        from feature import rules
-    else:
-        from parser import dsl as rules
-    play_match(rules, args.players, args.seed, human=not args.auto)
+    play_match(args.players, args.seed, human=not args.auto)

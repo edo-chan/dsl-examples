@@ -27,16 +27,8 @@ def parse(text):
         ):
             raise ValueError(f"invalid {key} table")
     for coupon in rules["coupons"].values():
-        if not isinstance(coupon, dict) or coupon.keys() - {"category"} != {
-            "minimum",
-            "percent",
-        }:
+        if not isinstance(coupon, dict) or coupon.keys() != {"minimum", "percent"}:
             raise ValueError("invalid coupon")
-        if "category" in coupon and (
-            not isinstance(coupon["category"], str)
-            or coupon["category"] not in rules["return_days"]
-        ):
-            raise ValueError("invalid coupon category")
         if type(coupon["minimum"]) is not int or coupon["minimum"] < 0:
             raise ValueError("invalid minimum")
         if type(coupon["percent"]) is not int or not 1 <= coupon["percent"] <= 100:
@@ -80,13 +72,13 @@ RULES_FILE = Path(__file__).parent.parent / "feature" / "rules.yaml"
 rules = parse(RULES_FILE.read_text())
 
 
-def coupon_terms(code, subtotal):
+def discount(code, subtotal):
     if code is None:
-        return 0, None
+        return 0
     coupon = rules["coupons"].get(code)
     if not coupon or subtotal < coupon["minimum"]:
         raise ValueError("coupon unavailable")
-    return coupon["percent"], coupon.get("category")
+    return subtotal * coupon["percent"] // 100
 
 
 def shipping(service, goods):

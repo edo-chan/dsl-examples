@@ -1,6 +1,5 @@
 coupons:
   LOOK20: {minimum: 10000, percent: 20}
-  CLOTHES20: {minimum: 0, percent: 20, category: clothing}
 shipping:
   standard: {fee: 600, free_at: 6000, days: 5}
   express: {fee: 1200, days: 2}

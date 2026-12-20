@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from feature import rules
+
 
 @dataclass(frozen=True)
 class Item:
@@ -29,7 +31,7 @@ def validate_request(reference, units):
 
 
 class Order:
-    def __init__(self, rules, items, *, service="standard", coupon=None, wallet=0):
+    def __init__(self, items, *, service="standard", coupon=None, wallet=0):
         if not items or any(not isinstance(k, str) or not k for k in items):
             raise ValueError("expected named items")
         if any(
@@ -38,43 +40,28 @@ class Order:
             raise ValueError("invalid price")
         if type(wallet) is not int or wallet < 0:
             raise ValueError("invalid wallet")
-        self.rules = rules
         self.service = service
         self.windows = {
             key: rules.return_days(item.category) for key, item in items.items()
         }
         self.subtotal = sum(item.price for item in items.values())
-        percent, category = rules.coupon_terms(coupon, self.subtotal)
-        eligible = {
-            key
-            for key, item in items.items()
-            if category is None or item.category == category
-        }
-        if not eligible:
-            raise ValueError("coupon has no eligible items")
-        eligible_total = sum(items[key].price for key in eligible)
-        self.discount = eligible_total * percent // 100
+        self.discount = rules.discount(coupon, self.subtotal)
         goods = self.subtotal - self.discount
         self.fee, self.promised_day = rules.shipping(service, goods)
         self.total = goods + self.fee
         self.wallet = min(wallet, self.total)
 
-        # Allocate rounding cents only among eligible items. Emptying the wallet
-        # in cart order fixes the original tender split for each later refund.
+        # Split the discounted total by cumulative price so no cent goes missing.
+        # Reserve wallet funds in cart order, then use the card for the rest.
         self.tenders = {}
-        remaining_wallet = self.wallet
         gross = allocated = 0
         for key, item in items.items():
-            price = item.price
-            if key in eligible:
-                gross += price
-                cumulative = gross * (eligible_total - self.discount) // eligible_total
-                price = cumulative - allocated
-                allocated = cumulative
-            wallet_part = min(price, remaining_wallet)
-            self.tenders[key] = (wallet_part, price - wallet_part)
-            remaining_wallet -= wallet_part
-        self.fee_wallet = remaining_wallet
+            gross += item.price
+            cumulative = gross * goods // self.subtotal
+            wallet_part = min(cumulative, self.wallet) - min(allocated, self.wallet)
+            self.tenders[key] = (wallet_part, cumulative - allocated - wallet_part)
+            allocated = cumulative
+        self.fee_wallet = max(0, self.wallet - goods)
 
         self.ledger = []
         self.pending = set(items)
@@ -151,7 +138,7 @@ class Order:
             for unit in self.fulfillments[ref][1]
         )
         delay = max(self.deliveries.values()) - self.promised_day
-        credit = self.rules.late_credit(self.service, goods, delay)
+        credit = rules.late_credit(self.service, goods, delay)
         if credit:
             self.ledger.append(Entry("credit", "delivery", credit, 0))
 
