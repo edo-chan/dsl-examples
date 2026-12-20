@@ -82,7 +82,6 @@ class GameTests(unittest.TestCase):
         for number, seat, sizes in [
             (1, 0, [1, 1, 2, 1]),
             (2, 3, [1, 1, 2, 1]),
-            (3, 1, [1, 2, 2, 1]),
             (4, 2, [1, 1, 2, 1]),
             (6, 1, [1, 2, 3, 2]),
         ]:
@@ -90,6 +89,29 @@ class GameTests(unittest.TestCase):
             table.take_turn((0, 0))
             self.assertEqual(table.seat, seat)
             self.assertEqual(list(map(len, table.hands)), sizes)
+
+    def test_three_draws_six_in_the_old_direction_then_reverses(self):
+        for direction, recipient, following in [(1, 1, 3), (-1, 3, 1)]:
+            table = position(3)
+            table.direction = direction
+            drawn = table.stock[-6:][::-1]
+            table.take_turn((0, 0))
+            self.assertEqual(table.hands[recipient][1:], drawn)
+            self.assertEqual((table.direction, table.seat), (-direction, following))
+            self.assertEqual(len(table.hands[following]), 1)
+            self.assertEqual(table.log[-1], "Direction reverses.")
+
+    def test_three_still_reverses_when_fewer_than_six_cards_remain(self):
+        table = position(3)
+        table.stock = table.stock[:2]
+        table.discards = []
+        table.take_turn((0, 0))
+        # The old dock card is the only one available to recycle.
+        self.assertEqual(list(map(len, table.hands)), [1, 4, 2, 1])
+        self.assertEqual((table.direction, table.seat), (-1, 3))
+        self.assertEqual(
+            table.log[-2:], ["No cards left to draw.", "Direction reverses."]
+        )
 
     def test_bridging_five_reverses_before_drawing_then_skips(self):
         table = position(5)
@@ -111,6 +133,7 @@ class GameTests(unittest.TestCase):
         table.hands[0].pop()
         table.take_turn((0, 1))
         self.assertEqual(table.winner, 0)
+        self.assertEqual(table.direction, 1)
         self.assertEqual(len(table.hands[1]), 1)
         with self.assertRaisesRegex(ValueError, "round over"):
             table.take_turn(None)

@@ -1,7 +1,8 @@
 # Twin Tides
 
 Play a two-to-four-player card game or replay the same match with bots.
-A three makes the next player draw one card. That player takes the next turn.
+P1 plays a three with four players seated clockwise. P2 draws six cards,
+then the direction reverses and P4 plays. Reversing first would make P4 draw.
 
 | Version | Rules | Program | Tests |
 | --- | --- | --- | --- |
@@ -44,7 +45,7 @@ nothing is left to draw, take as many cards as are available.
 | --- | --- |
 | 1 | Play again if you bridged both docks. |
 | 2 | Reverse direction. |
-| 3 | The next player draws one card. |
+| 3 | The next player draws six cards, then play reverses. |
 | 4 | Skip the next player. |
 | 5 | On a bridge, reverse, give each one-card rival two cards, then skip. |
 | 6 | On a bridge, each rival with at most two cards draws one. |
