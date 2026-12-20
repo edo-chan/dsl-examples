@@ -1,42 +1,131 @@
+import io
 import unittest
+from collections import Counter
+from contextlib import redirect_stdout
+from random import Random
 
 import dsl
 import rules
-from game import play
+from game import Card, Round, play_match
 
-CARD_RULES = (rules.after, dsl.after)
-
-
-class CardTests(unittest.TestCase):
-    def test_card_301_drains_the_deck(self):
-        for after in CARD_RULES:
-            self.assertEqual(play(after, 3), ["draw", "gain_life"] * 3)
-
-    def test_drawing_the_last_card_gains_one_life(self):
-        for after in CARD_RULES:
-            self.assertEqual(play(after, 1), ["draw", "gain_life"])
-
-    def test_put_is_not_a_draw(self):
-        for after in CARD_RULES:
-            self.assertEqual(play(after, 3, first="put"), ["put"])
-
-    def test_empty_deck_does_not_trigger_a_draw(self):
-        for after in CARD_RULES:
-            self.assertEqual(play(after, 0), [])
-
-    def test_a_loop_that_never_drains_the_deck_stops(self):
-        with self.assertRaisesRegex(ValueError, "indefinitely"):
-            play(lambda event: "gain_life", 2)
+POLICIES = (rules, dsl)
 
 
-class LanguageTests(unittest.TestCase):
-    def test_bad_rules_cannot_silently_change_the_game(self):
-        for text, reason in [
-            ("after: {draw: gain_life, draw: draw}", "duplicate rule"),
-            ("after: {draw: fly}", "invalid after rule"),
-            ("after: {drew: draw}", "unknown event"),
-            ("before: {draw: gain_life}", "expected after table"),
-            ("after: true", "expected after table"),
+def position(policy, number, *, bridge=True):
+    table = Round(policy, 4, Random(7))
+    table.docks = [Card("Bay", 2), Card("Cove", number if bridge else 1)]
+    table.hands = [
+        [Card("Bay", number), Card("Cove", 4)],
+        [Card("Reef", 4)],
+        [Card("Pier", 3), Card("Reef", 1)],
+        [Card("Cove", 6)],
+    ]
+    return table
+
+
+class GameTests(unittest.TestCase):
+    def test_seeded_matches_finish_with_identical_transcripts(self):
+        for players in (2, 3, 4):
+            for seed in range(10):
+                transcripts = []
+                for policy in POLICIES:
+                    with redirect_stdout(io.StringIO()) as output:
+                        scores = play_match(policy, players, seed)
+                    self.assertEqual(max(scores), 2)
+                    self.assertLessEqual(sum(scores), players + 1)
+                    transcripts.append(output.getvalue())
+                self.assertEqual(*transcripts, (players, seed))
+
+    def test_deal_and_card_conservation_after_each_turn(self):
+        for policy in POLICIES:
+            table = Round(policy, 4, Random(2))
+            self.assertEqual(list(map(len, table.hands)), [6] * 4)
+            self.assertEqual(len(table.stock), 22)
+            deck = Counter(
+                {
+                    Card(p, n): 2
+                    for p in ("Bay", "Cove", "Pier", "Reef")
+                    for n in range(1, 7)
+                }
+            )
+            while table.winner is None:
+                moves = table.moves()
+                table.take_turn(moves[0] if moves else None)
+                self.assertEqual(
+                    Counter(
+                        table.stock
+                        + table.discards
+                        + table.docks
+                        + [card for hand in table.hands for card in hand]
+                    ),
+                    deck,
+                )
+                self.assertLessEqual(table.turns, 80)
+
+    def test_match_by_either_field_and_reject_illegal_play_before_mutation(self):
+        for policy in POLICIES:
+            table = position(policy, 3)
+            self.assertEqual(table.moves(), [(0, 0), (0, 1), (1, 1)])
+            for move in (None, (1, 0), (-1, 0), (0, 0.0), (False, 1)):
+                with self.assertRaisesRegex(ValueError, "illegal move"):
+                    table.take_turn(move)
+            self.assertEqual(table.turns, 0)
+            self.assertEqual(len(table.hands[0]), 2)
+            self.assertEqual(table.discards, [])
+
+    def test_forced_draw_recycles_only_covered_cards(self):
+        for policy in POLICIES:
+            table = position(policy, 3)
+            table.hands[0] = [Card("Reef", 1)]
+            table.stock = []
+            table.discards = [Card("Bay", 1)]
+            table.take_turn(None)
+            self.assertEqual(table.hands[0][-1], Card("Bay", 1))
+            self.assertEqual(table.docks, [Card("Bay", 2), Card("Cove", 3)])
+            self.assertEqual(table.seat, 1)
+
+    def test_ordinary_powers(self):
+        for policy in POLICIES:
+            for number, seat, sizes in [
+                (1, 0, [1, 1, 2, 1]),
+                (2, 3, [1, 1, 2, 1]),
+                (3, 1, [1, 2, 2, 1]),
+                (4, 2, [1, 1, 2, 1]),
+                (6, 1, [1, 2, 3, 2]),
+            ]:
+                table = position(policy, number)
+                table.take_turn((0, 0))
+                self.assertEqual(table.seat, seat)
+                self.assertEqual(list(map(len, table.hands)), sizes)
+
+    def test_final_card_wins_before_effects(self):
+        for policy in POLICIES:
+            table = position(policy, 3)
+            table.hands[0].pop()
+            table.take_turn((0, 1))
+            self.assertEqual(table.winner, 0)
+            self.assertEqual(len(table.hands[1]), 1)
+            with self.assertRaisesRegex(ValueError, "round over"):
+                table.take_turn(None)
+
+    def test_high_tide_breaks_a_tie_by_rank_then_starting_seat(self):
+        for policy in POLICIES:
+            table = position(policy, 4)
+            table.turns = 79
+            table.starter = 1
+            table.take_turn((0, 0))
+            self.assertEqual(table.winner, 1)
+
+    def test_invalid_rule_files(self):
+        source = "hand_size: 6\nmatch_any: [port]\nplays:\n"
+        for line, reason in [
+            ("- {when: {number: 3, number: 2}, then: [skip]}", "duplicate key"),
+            ("- {when: {number: 2}, then: [jump]}", "unknown action"),
+            (
+                "- {when: {number: 2}, then: [{draw: true, target: next}]}",
+                "invalid draw",
+            ),
+            ("- {when: {number: 3, bridge: 0}, then: [again]}", "invalid bridge"),
         ]:
-            with self.subTest(text=text), self.assertRaisesRegex(ValueError, reason):
-                dsl.parse(text)
+            with self.subTest(line=line), self.assertRaisesRegex(ValueError, reason):
+                dsl.parse(source + line)

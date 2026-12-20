@@ -1,48 +1,48 @@
-# Card 301
+# Twin Tides
 
-Drawing a card already grants one life. The new card says that whenever you gain
-one life, you draw a card. With both cards in play, what happens when you draw
-from a deck with three cards left?
+Play a two-to-four-player card game in the terminal. Each turn, choose a card
+and one of two docks. A card that could go on **either** dock forms a bridge.
+Your choice changes which bridge the next player can make.
 
-<table>
-<tr><th align="left"><a href="rules.py">Python</a></th><th align="left"><a href="rules.yaml">YAML</a></th></tr>
-<tr><td valign="top"><pre>def after(event):
-    if event == "draw":
-        return "gain_life"
-<strong>    if event == "gain_life":
-        return "draw"</strong>
-    return None</pre></td><td valign="top"><pre>after:
-  draw: gain_life
-<strong>  gain_life: draw</strong></pre></td></tr>
-</table>
+## Play a match
 
-<details>
-<summary>Follow the three draws</summary>
-
-The first draw grants one life. That life triggers a second draw, which grants
-another life. You draw all three cards and gain three life. The next draw fails
-because the deck is empty, so the chain ends. Putting a card into your hand
-with <code>put</code> consumes a card without starting the chain.
-
-[Read the card tests](test_cards.py) · [See the game loop](game.py)
-</details>
-
-## What changed?
-
-The bold lines are the [new rule](https://github.com/edo-chan/dsl-examples/commit/0b7570cf76b31fbb28b29868eda32f3e7ad8c9e3).
-It adds two lines of Python or one line of YAML. The same three lines of tests
-bring the review to **five lines or four**. The game loop is the same in both
-versions. The YAML version also needs a [21-line interpreter](dsl.py) and PyYAML.
-
-Try deleting `gain_life: draw` from [rules.yaml](rules.yaml) and run the tests
-again. The first draw still gives you a life. What would trigger the next draw?
-
-## Run the tests
-
-From this directory with Python 3.10 or later, run
+Run these commands from `cards/` with Python 3.10 or later.
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python game.py --rules yaml --players 4
+```
+
+You are P1. Enter a move number, or `q` to leave. The other seats play
+random legal moves. To let the bots play every seat and compare versions, run
+
+```sh
+.venv/bin/python game.py --rules python --players 4 --auto --seed 7
+.venv/bin/python game.py --rules yaml --players 4 --auto --seed 7
 .venv/bin/python -m unittest -v
 ```
+
+## How to play
+
+The deck has two copies of each number from 1 to 6 in four ports. Each player
+gets six cards. Turn up one card per dock and start clockwise. Match the
+port or number on either dock. You must play if you can. Otherwise draw once
+and pass. When the stock runs out, shuffle the covered cards back in. If
+nothing is left to draw, take as many cards as are available.
+
+| Number | Effect |
+| --- | --- |
+| 1 | Play again if you bridged both docks. |
+| 2 | Reverse direction. |
+| 3 | The next player draws one. |
+| 4 | Skip the next player. |
+| 5 | No special effect. |
+| 6 | On a bridge, each rival with at most two cards draws one. |
+
+Your last card wins the round immediately, before any effects. If nobody
+goes out in 80 turns, fewest cards wins. Break ties by lowest sum of numbers,
+then clockwise from the starting seat. The starting seat rotates each round.
+Win two rounds to take the match.
+
+[Python rules](rules.py) · [YAML rules](rules.yaml) · [Interpreter](dsl.py) · [Game](game.py) · [Tests](test_cards.py)

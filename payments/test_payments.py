@@ -1,62 +1,173 @@
+import io
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
 
 import dsl
 import rules
-from order import Event, captures
+from order import Entry, Item, Order
+from shop import shop
 
-PAYMENT_RULES = (rules.capture, dsl.capture)
+POLICIES = (rules, dsl)
 
 
-class PaymentTests(unittest.TestCase):
-    def test_split_order_with_a_repeated_notification(self):
-        first = Event("shipment.sent", "A", 8000)
-        last = Event("shipment.sent", "B", 4000)
-        for capture in PAYMENT_RULES:
-            plan = captures(capture, 12000, [first, first, last])
-            self.assertEqual(plan, {"A": 8000, "B": 4000})
-
-    def test_same_shipment_cannot_change_amount(self):
-        events = [Event("shipment.sent", "A", 8000), Event("shipment.sent", "A", 4000)]
-        for capture in PAYMENT_RULES:
-            with self.assertRaisesRegex(ValueError, "conflicting delivery"):
-                captures(capture, 12000, events)
-
-    def test_pickup_charges_the_order_once(self):
-        pickup = Event("order.picked_up", "desk")
-        for capture in PAYMENT_RULES:
+class OrderTests(unittest.TestCase):
+    def test_fashion_order_with_retries_and_a_partial_refund(self):
+        for policy in POLICIES:
+            with redirect_stdout(io.StringIO()):
+                order = shop(policy, 12)
             self.assertEqual(
-                captures(capture, 12000, [pickup, pickup]), {"desk": 12000}
+                (order.subtotal, order.discount, order.total), (15000, 3000, 12000)
+            )
+            self.assertEqual(
+                order.ledger,
+                [
+                    Entry("hold", "checkout", 2000, 10000),
+                    Entry("release", "out-of-stock", 0, 1200),
+                    Entry("capture", "east", 2000, 3600),
+                    Entry("capture", "west", 0, 5200),
+                    Entry("refund", "too-large", 2000, 3600),
+                ],
+            )
+            self.assertFalse(order.pending)
+
+    def test_coupon_and_free_shipping_boundaries(self):
+        for policy in POLICIES:
+            with self.assertRaisesRegex(ValueError, "coupon unavailable"):
+                Order(policy, {"a": Item(9999)}, coupon="LOOK20")
+            with self.assertRaisesRegex(ValueError, "coupon unavailable"):
+                Order(policy, {"a": Item(10000)}, coupon="TYPO")
+            self.assertEqual(
+                Order(policy, {"a": Item(10000)}, coupon="LOOK20").total, 8000
+            )
+            self.assertEqual(Order(policy, {"a": Item(5999)}).fee, 600)
+            self.assertEqual(Order(policy, {"a": Item(6000)}).fee, 0)
+
+    def test_checkout_and_decline(self):
+        for policy in POLICIES:
+            for price in (True, -10, 0, 0.5):
+                with self.assertRaisesRegex(ValueError, "invalid price"):
+                    Order(policy, {"a": Item(price)})
+            order = Order(policy, {"a": Item(5000)})
+            with self.assertRaisesRegex(ValueError, "not authorized"):
+                order.fulfill("ship", "A", ["a"])
+            order.authorize(approved=False)
+            order.authorize(approved=False)
+            with self.assertRaisesRegex(ValueError, "conflicting authorization"):
+                order.authorize(approved=True)
+            with self.assertRaisesRegex(ValueError, "not authorized"):
+                order.fulfill("ship", "A", ["a"])
+            self.assertEqual(order.ledger, [Entry("decline", "checkout", 0, 0)])
+            self.assertEqual(order.pending, {"a"})
+
+    def test_cancel_everything_releases_postage_and_wallet(self):
+        for policy in POLICIES:
+            order = Order(policy, {"a": Item(100), "b": Item(200)}, wallet=500)
+            order.authorize(approved=True)
+            order.fulfill("cancel", "A", ["a"])
+            order.fulfill("cancel", "B", ["b"])
+            order.fulfill("cancel", "B", ["b"])
+            self.assertEqual(
+                order.ledger,
+                [
+                    Entry("hold", "checkout", 500, 400),
+                    Entry("release", "A", 100, 0),
+                    Entry("release", "B", 400, 400),
+                ],
+            )
+            with self.assertRaisesRegex(ValueError, "unknown parcel"):
+                order.deliver("A", 1)
+
+    def test_split_cents_and_refund_in_reverse_order(self):
+        for policy in POLICIES:
+            for wallet in (0, 2255, 8200, 10000):
+                items = {"a": Item(3333), "b": Item(6668)}
+                order = Order(
+                    policy, items, coupon="LOOK20", wallet=wallet, service="express"
+                )
+                order.authorize(approved=True)
+                order.fulfill("ship", "B", ["b"])
+                order.fulfill("ship", "A", ["a"])
+                order.deliver("A", 2)
+                order.deliver("B", 2)
+                order.request_return("both", ["a", "b"], 3)
+                order.inspect("both", accepted=True)
+                hold, b, a, refund = order.ledger
+                self.assertEqual(
+                    (a.wallet + b.wallet, a.card + b.card), (hold.wallet, hold.card)
+                )
+                self.assertEqual(a.wallet + a.card, 2666)
+                self.assertEqual(
+                    refund,
+                    Entry("refund", "both", min(wallet, 8001), max(0, 8001 - wallet)),
+                )
+
+    def test_duplicate_or_conflicting_fulfillment_preserves_balances(self):
+        for policy in POLICIES:
+            order = Order(policy, {"a": Item(4000), "b": Item(2000)})
+            order.authorize(approved=True)
+            order.fulfill("ship", "A", ["a"])
+            order.deliver("A", 1)
+            before = order.ledger.copy()
+            with self.assertRaisesRegex(ValueError, "expected reference and items"):
+                order.fulfill("ship", "B", ["b", 1])
+            order.fulfill("ship", "A", ["a"])
+            with self.assertRaisesRegex(ValueError, "conflicting fulfillment"):
+                order.fulfill("cancel", "A", ["b"])
+            for units in ([], ["b", "b"], ["a", "b"], ["missing"]):
+                with self.assertRaisesRegex(ValueError, "items unavailable"):
+                    order.fulfill("ship", "B", units)
+            with self.assertRaisesRegex(ValueError, "conflicting delivery"):
+                order.deliver("A", 2)
+            self.assertEqual(order.pending, {"b"})
+            self.assertEqual(order.ledger, before)
+            self.assertEqual(order.deliveries, {"A": 1})
+
+    def test_express_credit_once_on_final_cancellation(self):
+        for policy in POLICIES:
+            order = Order(policy, {"a": Item(5000), "b": Item(1000)}, service="express")
+            order.authorize(approved=True)
+            order.fulfill("ship", "A", ["a"])
+            order.deliver("A", 3)
+            self.assertEqual(order.ledger[-1], Entry("capture", "A", 0, 6200))
+            order.fulfill("cancel", "B", ["b"])
+            order.fulfill("cancel", "B", ["b"])
+            order.deliver("A", 3)
+            self.assertEqual(
+                order.ledger[2:],
+                [Entry("release", "B", 0, 1000), Entry("credit", "delivery", 1200, 0)],
             )
 
-    def test_packing_does_not_charge(self):
-        for capture in PAYMENT_RULES:
-            self.assertEqual(captures(capture, 12000, [Event("packed", "A")]), {})
+    def test_return_windows_and_rejected_inspection(self):
+        for policy in POLICIES:
+            items = {"hat": Item(1000, "accessories"), "sale": Item(500, "final_sale")}
+            order = Order(policy, items)
+            order.authorize(approved=True)
+            order.fulfill("ship", "A", ["hat", "sale"])
+            with self.assertRaisesRegex(ValueError, "not delivered"):
+                order.request_return("R", ["hat"], 1)
+            order.deliver("A", 2)
+            for units, day in [(["hat", "sale"], 3), (["hat"], 17)]:
+                with self.assertRaisesRegex(ValueError, "outside return policy"):
+                    order.request_return("R", units, day)
+            self.assertEqual(order.returns, {})
+            order.request_return("R", ["hat"], 16)
+            order.request_return("R", ["hat"], 16)
+            with self.assertRaisesRegex(ValueError, "already requested"):
+                order.request_return("R2", ["hat"], 16)
+            order.inspect("R", accepted=False)
+            with self.assertRaisesRegex(ValueError, "conflicting inspection"):
+                order.inspect("R", accepted=True)
+            self.assertEqual(len(order.ledger), 2)
 
-    def test_a_shipment_needs_a_positive_amount_in_cents(self):
-        for amount in (None, True, -1, 0, 1.5):
-            shipment = Event("shipment.sent", "A", amount)
-            with self.assertRaisesRegex(ValueError, "invalid shipment total"):
-                captures(rules.capture, 12000, [shipment])
-
-    def test_cannot_exceed_the_balance(self):
-        events = [Event("order.picked_up", "A"), Event("order.picked_up", "B")]
-        for capture in PAYMENT_RULES:
-            with self.assertRaisesRegex(ValueError, "exceeds order balance"):
-                captures(capture, 12000, events)
-
-
-class LanguageTests(unittest.TestCase):
-    def test_rejects_invalid_payment_rules(self):
-        for text, reason in [
-            (
-                "capture: {shipment.sent: shipment.total, shipment.sent: order.total}",
-                "duplicate rule",
-            ),
-            ("capture: {order.picked_up: shipment.total}", "invalid amount"),
-            ("capture: {shipment.sent: shipping.total}", "invalid amount"),
-            ("capture: {shipment.packed: order.total}", "unknown event"),
-            ("after: {shipment.sent: order.total}", "expected capture table"),
-            ("capture: true", "expected capture table"),
+    def test_malformed_policies_fail_before_checkout(self):
+        text = Path(__file__).with_name("rules.yaml").read_text()
+        for old, new, reason in [
+            ("fee: 600,", "fee: 200, fee: 600,", "duplicate key"),
+            ("percent: 20", "percent: 110", "invalid percent"),
+            ("wallet: 1200", "wallet: true", "invalid credit amounts"),
+            ("days_late: 1", "days_late: 0", "positive delay"),
+            ("service: express", "service: jet", "unknown service"),
         ]:
-            with self.subTest(text=text), self.assertRaisesRegex(ValueError, reason):
-                dsl.parse(text)
+            with self.subTest(new=new), self.assertRaisesRegex(ValueError, reason):
+                dsl.parse(text.replace(old, new))
