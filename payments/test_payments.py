@@ -1,34 +1,10 @@
 import unittest
 
-import cards
 import dsl
-import payments
-from engine import Event, captures, play
+import rules
+from order import Event, captures
 
-CARD_RULES = (cards.after, dsl.after)
-PAYMENT_RULES = (payments.capture, dsl.capture)
-
-
-class CardTests(unittest.TestCase):
-    def test_card_301_drains_the_deck(self):
-        for after in CARD_RULES:
-            self.assertEqual(play(after, 3), ["draw", "gain_life"] * 3)
-
-    def test_drawing_the_last_card_gains_one_life(self):
-        for after in CARD_RULES:
-            self.assertEqual(play(after, 1), ["draw", "gain_life"])
-
-    def test_put_is_not_a_draw(self):
-        for after in CARD_RULES:
-            self.assertEqual(play(after, 3, first="put"), ["put"])
-
-    def test_empty_deck_does_not_trigger_a_draw(self):
-        for after in CARD_RULES:
-            self.assertEqual(play(after, 0), [])
-
-    def test_a_loop_that_never_drains_the_deck_stops(self):
-        with self.assertRaisesRegex(ValueError, "indefinitely"):
-            play(lambda event: "gain_life", 2)
+PAYMENT_RULES = (rules.capture, dsl.capture)
 
 
 class PaymentTests(unittest.TestCase):
@@ -60,7 +36,7 @@ class PaymentTests(unittest.TestCase):
         for amount in (None, True, -1, 0, 1.5):
             shipment = Event("shipment.sent", "A", amount)
             with self.assertRaisesRegex(ValueError, "invalid shipment total"):
-                captures(payments.capture, 12000, [shipment])
+                captures(rules.capture, 12000, [shipment])
 
     def test_cannot_exceed_the_balance(self):
         events = [Event("order.picked_up", "A"), Event("order.picked_up", "B")]
@@ -70,13 +46,17 @@ class PaymentTests(unittest.TestCase):
 
 
 class LanguageTests(unittest.TestCase):
-    def test_bad_rules_cannot_silently_change_the_game(self):
+    def test_rejects_invalid_payment_rules(self):
         for text, reason in [
-            ("after: {draw: gain_life, draw: draw}", "duplicate rule"),
-            ("after: {draw: fly}", "invalid after rule"),
-            ("after: {drew: draw}", "unknown event"),
-            ("before: {draw: gain_life}", "expected after table"),
-            ("after: true", "expected after table"),
+            (
+                "capture: {shipment.sent: shipment.total, shipment.sent: order.total}",
+                "duplicate rule",
+            ),
+            ("capture: {order.picked_up: shipment.total}", "invalid amount"),
+            ("capture: {shipment.sent: shipping.total}", "invalid amount"),
+            ("capture: {shipment.packed: order.total}", "unknown event"),
+            ("after: {shipment.sent: order.total}", "expected capture table"),
+            ("capture: true", "expected capture table"),
         ]:
             with self.subTest(text=text), self.assertRaisesRegex(ValueError, reason):
-                dsl.parse(text, "after", {"draw": {"draw", "gain_life"}})
+                dsl.parse(text)
