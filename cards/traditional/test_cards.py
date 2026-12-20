@@ -114,6 +114,13 @@ class GameTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "round over"):
             table.take_turn(None)
 
+    def test_high_tide_does_not_announce_another_turn(self):
+        for number in (1, 4):
+            table = position(number)
+            table.turns = 79
+            table.take_turn((0, 0))
+            self.assertEqual(table.log[1:], ["High tide. Fewest cards wins."])
+
     def test_high_tide_breaks_a_tie_by_rank_then_starting_seat(self):
         # Seats 0 and 1 hold a four after the play. Seat 3 holds a six.
         for starter, winner in [(3, 0), (1, 1)]:

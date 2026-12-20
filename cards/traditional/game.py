@@ -94,10 +94,6 @@ class Round:
                 self.winner = self.seat
                 return
             rules.resolve(self, card, bridge)
-            if self.steps == 0:
-                self.log.append("Play again.")
-            elif self.steps == 2:
-                self.log.append("Skip the next player.")
 
         if self.turns == 80:
             self.log.append("High tide. Fewest cards wins.")
@@ -110,6 +106,10 @@ class Round:
                 ),
             )
         else:
+            if self.steps == 0:
+                self.log.append("Play again.")
+            elif self.steps == 2:
+                self.log.append("Skip the next player.")
             self.seat = (self.seat + self.steps * self.direction) % len(self.hands)
 
 
