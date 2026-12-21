@@ -11,7 +11,9 @@ def resolve(table, card, bridge):
     elif card.number == 2:
         table.reverse()
     elif card.number == 3:
-        table.draw(next(table.rivals()), 1)
+        table.reverse()
+        table.draw(next(table.rivals()), 6)
+        table.steps = 2
     elif card.number == 4:
         table.steps = 2
     elif card.number == 5 and bridge:
