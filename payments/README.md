@@ -60,6 +60,9 @@ once. A declined authorization prevents shipment.
   excluding postage. Use the latest arrival date. The first matching rule
   pays one wallet credit. Express costs $12 and takes two days. An express
   order of at least $50 earns $12 back if it arrives at least one day late.
+  In `dsl/`, $100 or more of shipped goods arriving at least two days
+  late earns $20 for express delivery. This rule comes first, so an order
+  that qualifies for both earns $20 total. In `traditional/` it still earns $12.
 - Return clothing within 30 days and accessories within 14 days of delivery.
   Final sale items are excluded. Inspection accepts or rejects a whole
   return request. Refund the original tenders for accepted items. Postage
