@@ -19,6 +19,8 @@ def return_days(category):
 
 
 def late_credit(service, goods, days_late):
+    if service == "express" and goods >= 10000 and days_late >= 2:
+        return 2000
     if service == "express" and goods >= 5000 and days_late >= 1:
         return 1200
     if service == "standard" and goods >= 7500:

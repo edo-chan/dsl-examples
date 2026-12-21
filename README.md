@@ -13,14 +13,19 @@ out of the repository and run it on its own.
 
 ## Try a review
 
-The `main` branch is the starting point. Open the [feature pull requests](https://github.com/edo-chan/dsl-examples/pulls)
-and pick a question. Each PR changes both versions of one system.
+On this branch, only the Python rules in `traditional/` change. The programs in
+`dsl/` still use the original rules. For a quick comparison, open the
+first commit of each PR to see just the two rules.
 
-- **Cards.** A three makes the next player draw one. Change it to draw six
-  and then reverse play. Who draws, and whose turn is it?
-- **Checkout.** A coupon currently discounts the entire cart. Give 20% off
-  clothing only. If I buy an $80 shirt and a $20 hat, how much do I get
-  back when I return the hat?
+The `main` branch is the starting point. Open the [feature pull requests](https://github.com/edo-chan/dsl-examples/pulls)
+and pick a question.
+
+- **Cards.** A three used to make the next player draw one. Now reverse
+  direction, make the next player draw six and skip their turn. With four
+  players going clockwise, P1 plays a three. Who draws and who plays next?
+- **Checkout.** Express orders of at least $50 earn $12 for a delay of at
+  least one day. Add a $20 credit for express orders of at least $100 that
+  arrive two or more days late. What happens when both rules match?
 
 Start with **Files changed**. Then follow the calls you need to answer the
 question. Which existing rules did you check? Which parts of the engine or

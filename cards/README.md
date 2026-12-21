@@ -1,7 +1,9 @@
 # Twin Tides
 
 Play a two-to-four-player card game or replay the same match with bots.
-A three makes the next player draw one card. That player takes the next turn.
+In `traditional/`, P1 plays a three with cards remaining in a clockwise
+four-player game. Play reverses. P4 draws six and misses a turn, so P3
+plays next. In `dsl/`, P2 still draws one and plays next.
 
 | Version | Rules | Program | Tests |
 | --- | --- | --- | --- |
@@ -27,7 +29,7 @@ python3 -m venv .venv
 ```
 
 To play as P1, omit `--auto`. Choose a move by number or enter `q` to quit.
-With `--auto`, the same seed gives the same match in both versions.
+With `--auto`, replay the same seed to see where the rules diverge.
 
 ## How to play
 
@@ -44,7 +46,7 @@ nothing is left to draw, take as many cards as are available.
 | --- | --- |
 | 1 | Play again if you bridged both docks. |
 | 2 | Reverse direction. |
-| 3 | The next player draws one card. |
+| 3 | `traditional/` reverses play, makes the next player draw six and skips their turn. `dsl/` makes the next player draw one. |
 | 4 | Skip the next player. |
 | 5 | On a bridge, reverse, give each one-card rival two cards, then skip. |
 | 6 | On a bridge, each rival with at most two cards draws one. |
