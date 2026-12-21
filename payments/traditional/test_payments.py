@@ -135,6 +135,31 @@ class OrderTests(unittest.TestCase):
             [Entry("release", "B", 0, 1000), Entry("credit", "delivery", 1200, 0)],
         )
 
+    def test_express_credit_uses_discounted_shipped_goods_and_pays_once(self):
+        # LOOK20 leaves 9,999 or 10,000 cents of shipped goods at the new cutoff.
+        for service, shipped, delay, expected in [
+            ("express", 6249, 2, 0),
+            ("express", 6250, 2, 1200),
+            ("express", 12499, 2, 1200),
+            ("express", 12500, 0, 0),
+            ("express", 12500, 1, 1200),
+            ("express", 12500, 2, 2000),
+            ("express", 13000, 3, 2000),
+            ("standard", 12500, 2, 0),
+            ("standard", 12500, 3, 500),
+        ]:
+            items = {"a": Item(shipped), "b": Item(14000 - shipped)}
+            order = Order(items, service=service, coupon="LOOK20")
+            order.authorize(approved=True)
+            order.fulfill("cancel", "B", ["b"])
+            order.fulfill("ship", "A", ["a"])
+            order.deliver("A", order.promised_day + delay)
+            order.deliver("A", order.promised_day + delay)
+            credits = [e for e in order.ledger if e.kind == "credit"]
+            self.assertEqual(
+                credits, [Entry("credit", "delivery", expected, 0)] if expected else []
+            )
+
     def test_standard_credit_uses_shipped_goods_and_delay_thresholds(self):
         for goods, delay, expected in [
             (7499, 7, 0),
